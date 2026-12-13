@@ -90,9 +90,9 @@
   /* 默认头像占位图（人像剪影） */
   var AVATAR_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">' +
-    '<rect width="200" height="200" fill="#e6eeeb"/>' +
-    '<circle cx="100" cy="76" r="33" fill="#aab8b2"/>' +
-    '<path d="M34 196c0-38 30-64 66-64s66 26 66 64z" fill="#aab8b2"/>' +
+    '<rect width="200" height="200" fill="#eef3f1"/>' +
+    '<circle cx="100" cy="76" r="33" fill="#bcc9c3"/>' +
+    '<path d="M34 196c0-38 30-64 66-64s66 26 66 64z" fill="#bcc9c3"/>' +
     '</svg>');
 
   /* ---------------- 状态 ---------------- */
@@ -109,22 +109,68 @@
   var selBox = $('selBox');
   var itemsLayer = $('itemsLayer');
 
-  /* ---------------- 初始示例布局（对齐参考墨水屏工牌） ---------------- */
+  /* ---------------- 初始示例布局（排版：留白 + 细分隔线 + 大字号姓名） ---------------- */
+  var INK = '#17191b', SUB = '#6f7c77', FAINT = '#8b9892', RULE = '#e0e7e4', ACCENT = '#17191b';
+
+  /* 纯色矩形 / 细线，用 SVG data URL 当图片部件，可拖动、可删除 */
+  function barSvg(w, h, color) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" ' +
+      'viewBox="0 0 ' + w + ' ' + h + '"><rect width="' + w + '" height="' + h + '" fill="' + color + '"/></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
   function starterItems() {
     return [
-      { id: uid(), type: 'text', x: 24, y: 186, font: 66, weight: 700, color: '#17191b',
-        align: 'left', family: 'sans', lh: 1.25, text: '小胡小胡', opacity: 1, visible: true },
-      { id: uid(), type: 'avatar', x: 302, y: 200, w: 118, h: 118, src: AVATAR_PLACEHOLDER,
+      /* 顶部细线 */
+      { id: uid(), type: 'image', x: 32, y: 84, w: 416, h: 1, src: barSvg(416, 1, RULE),
+        fit: 'fill', radius: 0, lockAspect: false, opacity: 1, visible: true },
+      /* 姓名左侧的黑色竖条：与姓名的大写高度对齐 */
+      { id: uid(), type: 'image', x: 182, y: 133, w: 5, h: 40, src: barSvg(5, 40, ACCENT),
+        fit: 'fill', radius: 0, lockAspect: false, opacity: 1, visible: true },
+      /* 头像 */
+      { id: uid(), type: 'avatar', x: 32, y: 112, w: 136, h: 136, src: AVATAR_PLACEHOLDER,
         shape: 'circle', radius: 12, lockAspect: true, opacity: 1, visible: true },
-      { id: uid(), type: 'text', x: 24, y: 410, font: 22, weight: 500, color: '#2b2f31',
-        align: 'left', family: 'sans', lh: 1.4, text: '电话: 13888888888\n邮箱: 12345@qq.com',
-        opacity: 1, visible: true },
-      { id: uid(), type: 'text', x: 24, y: 723, font: 23, weight: 500, color: '#2b2f31',
-        align: 'left', family: 'sans', lh: 1.25, text: 'https://xhxh.vip', opacity: 1, visible: true },
-      { id: uid(), type: 'qr', x: 276, y: 573, w: 172, h: 172, mode: 'generated',
+      /* 顶部小字 */
+      { id: uid(), type: 'text', x: 32, y: 48, font: 12, weight: 600, color: FAINT,
+        align: 'left', family: 'sans', lh: 1.2, text: 'XHXH · STUDIO', opacity: 1, visible: true },
+      /* 姓名 */
+      { id: uid(), type: 'text', x: 204, y: 124, font: 46, weight: 700, color: INK,
+        align: 'left', family: 'sans', lh: 1.2, text: '小胡小胡', opacity: 1, visible: true },
+      /* 职位 */
+      { id: uid(), type: 'text', x: 204, y: 190, font: 12.5, weight: 500, color: SUB,
+        align: 'left', family: 'sans', lh: 1.4, text: '产品设计师 / DESIGNER', opacity: 1, visible: true },
+      /* 联系方式：小标签 + 大数值，左侧成一条竖线 */
+      { id: uid(), type: 'text', x: 32, y: 306, font: 11, weight: 700, color: FAINT,
+        align: 'left', family: 'sans', lh: 1.2, text: 'CONTACT', opacity: 1, visible: true },
+      { id: uid(), type: 'text', x: 32, y: 332, font: 12, weight: 500, color: SUB,
+        align: 'left', family: 'sans', lh: 1.2, text: '电话', opacity: 1, visible: true },
+      { id: uid(), type: 'text', x: 32, y: 352, font: 26, weight: 700, color: INK,
+        align: 'left', family: 'sans', lh: 1.25, text: '13888888888', opacity: 1, visible: true },
+      { id: uid(), type: 'text', x: 32, y: 412, font: 12, weight: 500, color: SUB,
+        align: 'left', family: 'sans', lh: 1.2, text: '邮箱', opacity: 1, visible: true },
+      { id: uid(), type: 'text', x: 32, y: 432, font: 21, weight: 600, color: INK,
+        align: 'left', family: 'sans', lh: 1.25, text: '12345@qq.com', opacity: 1, visible: true },
+      /* 底部：分隔线 + 左网址右二维码 */
+      { id: uid(), type: 'image', x: 32, y: 560, w: 416, h: 1, src: barSvg(416, 1, RULE),
+        fit: 'fill', radius: 0, lockAspect: false, opacity: 1, visible: true },
+      { id: uid(), type: 'text', x: 32, y: 662, font: 17, weight: 500, color: SUB,
+        align: 'left', family: 'sans', lh: 1.3, text: 'https://xhxh.vip', opacity: 1, visible: true },
+      { id: uid(), type: 'text', x: 32, y: 692, font: 10.5, weight: 600, color: FAINT,
+        align: 'left', family: 'sans', lh: 1.2, text: 'SCAN · 扫码查看', opacity: 1, visible: true },
+      /* 右下二维码 */
+      { id: uid(), type: 'qr', x: 296, y: 596, w: 152, h: 152, mode: 'generated',
         text: 'https://xhxh.vip', custom: null, fg: '#141618', bg: '#ffffff',
         margin: 2, radius: 0, lockAspect: true, opacity: 1, visible: true }
     ];
+  }
+
+  /* 默认选中"姓名"这一块大字号文本，属性面板直接可改 */
+  function defaultPick() {
+    for (var i = 0; i < state.items.length; i++) {
+      var it = state.items[i];
+      if (it.type === 'text' && it.font >= 36) return it.id;
+    }
+    return state.items[0].id;
   }
 
   /* ---------------- 二维码 ---------------- */
@@ -1170,7 +1216,7 @@
   /* ---------------- 重置 ---------------- */
   $('resetBtn').addEventListener('click', function () {
     state.items = starterItems();
-    state.selected = isMobile() ? null : state.items[0].id;
+    state.selected = isMobile() ? null : defaultPick();
     state.bg = { color: '', image: null, processed: null, fit: 'cover', veil: 0, blur: 0 };
     $('bgColor').value = '#ffffff';
     $('bgVeil').value = 0;
@@ -1360,7 +1406,7 @@
   try {
     state.items = starterItems();
     // 手机端首次进入不预选，画面更干净；桌面端预选方便直接改属性
-    state.selected = isMobile() ? null : state.items[0].id;
+    state.selected = isMobile() ? null : defaultPick();
     applyBg();
     renderItems();
     layoutScale();
