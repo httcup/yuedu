@@ -7,22 +7,9 @@
   <title>工牌生成器 · 自由画布</title>
   <meta name="description" content="自由画布式工牌编辑器：插入文本、头像、图片与二维码，拖动缩放，背景可换图，一键导出 480×800 PNG。手机与电脑都能用。" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="style.css?v=20261213d" />
+  <link rel="stylesheet" href="style.css?v=20261213e" />
 </head>
 <body data-tab="items">
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark">▤</span>
-      <div class="brand-txt">
-        <h1>工牌生成器</h1>
-        <p>自由画布 · 插入文本 / 头像 / 图片 / 二维码</p>
-      </div>
-    </div>
-    <div class="topbar-actions">
-      <button class="btn btn-ghost" id="resetBtn" type="button">重置示例</button>
-    </div>
-  </header>
-
   <main class="layout">
     <!-- 手机端：画布 + 标签栏作为吸顶区（桌面端 display:contents 不参与布局） -->
     <div class="mobile-top">
@@ -30,7 +17,7 @@
       <section class="preview-pane">
         <div class="preview-info">
           <span class="dot"></span> 画布 480 × 800
-          <span class="ver" id="verTag">v1.6</span>
+          <span class="ver" id="verTag">v1.7</span>
           <span class="preview-tip">拖动移动 · 拖角缩放 · 方向键微调</span>
         </div>
         <div class="stage" id="stage">
@@ -149,6 +136,9 @@
 
   <!-- ===================== 底部操作栏（生成按钮） ===================== -->
   <div class="actionbar">
+    <button class="btn btn-soft btn-reset" id="resetBtn" type="button">
+      <span class="btn-ico">↺</span> 重置
+    </button>
     <div class="ab-info">
       <strong>导出 480 × 800</strong>
       <span>PNG · 背景与部件一并合成</span>
@@ -185,8 +175,8 @@
   <input type="file" id="bgImageInput" class="file-hidden" accept="image/*" />
 
   <!-- 资源带版本号，避免手机浏览器长时间使用旧缓存 -->
-  <script src="vendor/qrcode.js?v=20261213d"></script>
-  <script src="vendor/html2canvas.min.js?v=20261213d"></script>
-  <script src="app.js?v=20261213d"></script>
+  <script src="vendor/qrcode.js?v=20261213e"></script>
+  <script src="vendor/html2canvas.min.js?v=20261213e"></script>
+  <script src="app.js?v=20261213e"></script>
 </body>
 </html>

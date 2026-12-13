@@ -321,6 +321,8 @@ input[type="range"]::-moz-range-thumb {
 .ab-info { display: flex; flex-direction: column; font-size: 11px; color: var(--muted); line-height: 1.5; }
 .ab-info strong { font-size: 13px; color: var(--ink); }
 .btn-generate { margin-left: auto; padding: 13px 28px; font-size: 14px; border-radius: 12px; }
+.btn-reset { flex: none; padding: 12px 20px; font-size: 13px; border-radius: 12px; }
+.btn-reset .btn-ico { font-size: 14px; opacity: .75; }
 
 /* ---------- Toast ---------- */
 .toast {
@@ -446,7 +448,7 @@ body.modal-open .panel { overflow: hidden; }
     display: flex; flex-direction: column; flex: none;
     order: 1;
     background: var(--bg);
-    padding: 7px 12px 0;
+    padding: calc(7px + env(safe-area-inset-top)) 12px 0;
     border-bottom: 1px solid rgba(0,0,0,.05);
   }
 
@@ -519,7 +521,8 @@ body.modal-open .panel { overflow: hidden; }
     box-shadow: 0 -6px 18px -12px rgba(20,45,35,.3);
   }
   .ab-info { display: none; }
-  .btn-generate { width: 100%; margin-left: 0; min-height: 46px; font-size: 15px; }
+  .btn-generate { flex: 1 1 auto; width: auto; margin-left: 0; min-height: 46px; font-size: 15px; }
+  .btn-reset { min-height: 46px; padding: 0 16px; font-size: 13px; }
 
   .toast { bottom: calc(var(--ab-h) + 16px); font-size: 12.5px; }
 }

@@ -71,29 +71,58 @@
     mono: '"SF Mono", Menlo, Consolas, "Courier New", monospace'
   };
 
-  /* ---------------- 示例头像 ---------------- */
+  /* ---------------- 内置图形（用 canvas 生成 PNG：iOS Safari 里 SVG 背景图会让画布被污染，导出必失败） ---------------- */
+  function pngFromDraw(w, h, draw) {
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    return c.toDataURL('image/png');
+  }
+
+  /* 纯色矩形 / 细线 */
+  function barPng(w, h, color) {
+    return pngFromDraw(w, h, function (g, W, H) {
+      g.fillStyle = color;
+      g.fillRect(0, 0, W, H);
+    });
+  }
+
+  /* 示例头像：渐变底 + emoji */
   var SAMPLES = [
     { emoji: '🐱', c1: '#fde6c8', c2: '#f3c98a' },
     { emoji: '🐶', c1: '#d9e9ff', c2: '#a9c9f5' },
     { emoji: '🦊', c1: '#ffe0d6', c2: '#f4a98f' },
     { emoji: '🐼', c1: '#e8ecef', c2: '#b9c4cc' }
   ];
-  function sampleSvg(s) {
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320">' +
-      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="' + s.c1 + '"/><stop offset="1" stop-color="' + s.c2 + '"/>' +
-      '</linearGradient></defs><rect width="320" height="320" fill="url(#g)"/>' +
-      '<text x="160" y="205" font-size="150" text-anchor="middle">' + s.emoji + '</text></svg>';
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  function samplePng(s) {
+    return pngFromDraw(320, 320, function (g) {
+      var grad = g.createLinearGradient(0, 0, 320, 320);
+      grad.addColorStop(0, s.c1);
+      grad.addColorStop(1, s.c2);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 320, 320);
+      g.font = '150px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(s.emoji, 160, 172);
+    });
   }
 
   /* 默认头像占位图（人像剪影） */
-  var AVATAR_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">' +
-    '<rect width="200" height="200" fill="#eef3f1"/>' +
-    '<circle cx="100" cy="76" r="33" fill="#bcc9c3"/>' +
-    '<path d="M34 196c0-38 30-64 66-64s66 26 66 64z" fill="#bcc9c3"/>' +
-    '</svg>');
+  var AVATAR_PLACEHOLDER = pngFromDraw(200, 200, function (g) {
+    g.fillStyle = '#eef3f1';
+    g.fillRect(0, 0, 200, 200);
+    g.fillStyle = '#bcc9c3';
+    g.beginPath();
+    g.arc(100, 76, 33, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(34, 200);
+    g.bezierCurveTo(34, 162, 64, 136, 100, 136);
+    g.bezierCurveTo(136, 136, 166, 162, 166, 200);
+    g.closePath();
+    g.fill();
+  });
 
   /* ---------------- 状态 ---------------- */
   var state = {
@@ -112,20 +141,13 @@
   /* ---------------- 初始示例布局（排版：留白 + 细分隔线 + 大字号姓名） ---------------- */
   var INK = '#17191b', SUB = '#6f7c77', FAINT = '#8b9892', RULE = '#e0e7e4', ACCENT = '#17191b';
 
-  /* 纯色矩形 / 细线，用 SVG data URL 当图片部件，可拖动、可删除 */
-  function barSvg(w, h, color) {
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" ' +
-      'viewBox="0 0 ' + w + ' ' + h + '"><rect width="' + w + '" height="' + h + '" fill="' + color + '"/></svg>';
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  }
-
   function starterItems() {
     return [
       /* 顶部细线 */
-      { id: uid(), type: 'image', x: 32, y: 84, w: 416, h: 1, src: barSvg(416, 1, RULE),
+      { id: uid(), type: 'image', x: 32, y: 84, w: 416, h: 1, src: barPng(416, 1, RULE),
         fit: 'fill', radius: 0, lockAspect: false, opacity: 1, visible: true },
       /* 姓名左侧的黑色竖条：与姓名的大写高度对齐 */
-      { id: uid(), type: 'image', x: 182, y: 133, w: 5, h: 40, src: barSvg(5, 40, ACCENT),
+      { id: uid(), type: 'image', x: 182, y: 133, w: 5, h: 40, src: barPng(5, 40, ACCENT),
         fit: 'fill', radius: 0, lockAspect: false, opacity: 1, visible: true },
       /* 头像 */
       { id: uid(), type: 'avatar', x: 32, y: 112, w: 136, h: 136, src: AVATAR_PLACEHOLDER,
@@ -151,7 +173,7 @@
       { id: uid(), type: 'text', x: 32, y: 432, font: 21, weight: 600, color: INK,
         align: 'left', family: 'sans', lh: 1.25, text: '12345@qq.com', opacity: 1, visible: true },
       /* 底部：分隔线 + 左网址右二维码 */
-      { id: uid(), type: 'image', x: 32, y: 560, w: 416, h: 1, src: barSvg(416, 1, RULE),
+      { id: uid(), type: 'image', x: 32, y: 560, w: 416, h: 1, src: barPng(416, 1, RULE),
         fit: 'fill', radius: 0, lockAspect: false, opacity: 1, visible: true },
       { id: uid(), type: 'text', x: 32, y: 662, font: 17, weight: 500, color: SUB,
         align: 'left', family: 'sans', lh: 1.3, text: 'https://xhxh.vip', opacity: 1, visible: true },
@@ -1301,7 +1323,6 @@
 
     $('resultMask').hidden = false;
     document.body.classList.add('modal-open');
-    $('resultClose').focus({ preventScroll: true });
   }
 
   function closeResult() {
