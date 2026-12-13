@@ -92,6 +92,37 @@ body {
 
 /* ---------- 控制面板 ---------- */
 .panel { display: flex; flex-direction: column; gap: 16px; }
+
+/* ---------- 模板选择 ---------- */
+.tpl-hint-mini { margin-left: auto; font-size: 11px; color: var(--muted); }
+.tpl-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 14px 10px;
+}
+.tpl {
+  display: flex; flex-direction: column; gap: 6px; padding: 0;
+  border: none; background: none; cursor: pointer; font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.tpl-thumb {
+  position: relative; width: 100%; aspect-ratio: 3 / 5; overflow: hidden;
+  border-radius: 8px; border: 1.5px solid var(--line); background: #fff;
+  box-shadow: 0 1px 3px rgba(20, 45, 35, .06);
+  transition: border-color .16s, box-shadow .16s, transform .16s;
+}
+.tpl-scene {
+  position: absolute; left: 0; top: 0; width: 480px; height: 800px;
+  transform-origin: top left; pointer-events: none;
+}
+.tpl-name {
+  font-size: 11px; font-weight: 600; color: var(--muted);
+  text-align: center; line-height: 1.25; letter-spacing: .2px;
+}
+.tpl:hover .tpl-thumb { border-color: #c2d2cb; transform: translateY(-1px); }
+.tpl.is-active .tpl-thumb {
+  border-color: var(--brand); box-shadow: 0 0 0 2px rgba(52, 185, 138, .16);
+}
+.tpl.is-active .tpl-name { color: var(--brand-deep); }
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -462,7 +493,7 @@ body.modal-open .panel { overflow: hidden; }
 
   /* 标签栏 */
   .tabbar {
-    display: grid; grid-template-columns: repeat(3, 1fr);
+    display: grid; grid-template-columns: repeat(4, 1fr);
     gap: 4px; padding: 5px; margin: 7px 0 0; order: 2;
     background: #e3e9e6; border-radius: 12px;
   }
@@ -487,11 +518,18 @@ body.modal-open .panel { overflow: hidden; }
   .card-head h2 { font-size: 13px; }
 
   /* 只显示当前标签对应的卡片 */
+  body[data-tab="tpl"] .card-insert,
+  body[data-tab="tpl"] .card-props,
+  body[data-tab="tpl"] .card-bg,
+  body[data-tab="tpl"] .card-layers,
+  body[data-tab="items"] .card-tpls,
   body[data-tab="items"] .card-bg,
   body[data-tab="items"] .card-layers,
+  body[data-tab="bg"] .card-tpls,
   body[data-tab="bg"] .card-insert,
   body[data-tab="bg"] .card-props,
   body[data-tab="bg"] .card-layers,
+  body[data-tab="layers"] .card-tpls,
   body[data-tab="layers"] .card-insert,
   body[data-tab="layers"] .card-props,
   body[data-tab="layers"] .card-bg { display: none; }

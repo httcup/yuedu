@@ -128,7 +128,8 @@
   var state = {
     bg: { color: '', image: null, processed: null, fit: 'cover', veil: 0, blur: 0 },
     items: [],
-    selected: null
+    selected: null,
+    tpl: null
   };
   var viewScale = 1;
   var itemEls = {};
@@ -138,52 +139,288 @@
   var selBox = $('selBox');
   var itemsLayer = $('itemsLayer');
 
-  /* ---------------- 初始示例布局（排版：留白 + 细分隔线 + 大字号姓名） ---------------- */
+  /* ---------------- 配色与示例信息 ---------------- */
   var INK = '#17191b', SUB = '#6f7c77', FAINT = '#8b9892', RULE = '#e0e7e4', ACCENT = '#17191b';
+  var NAME = '小胡小胡', ROLE = '产品设计师', ORG = '阅星瞳科技';
+  var TEL = '13888888888', MAIL = '12345@qq.com', WEB = 'https://xhxh.vip';
+
+  /* ---------------- 内置图形（全部用 canvas 生成 PNG：iOS Safari 里 SVG 背景图会污染画布导致导出失败） ---------------- */
+
+  /* 只描边的细框，内部透明 */
+  function framePng(w, h, color, lw) {
+    lw = lw || 1;
+    return pngFromDraw(w, h, function (g, W, H) {
+      g.strokeStyle = color;
+      g.lineWidth = lw;
+      g.strokeRect(lw / 2, lw / 2, W - lw, H - lw);
+    });
+  }
+
+  /* 虚线分隔线（票根感） */
+  function dashPng(w, h, color, dash, gap) {
+    dash = dash || 6;
+    gap = gap || 5;
+    return pngFromDraw(w, h, function (g, W, H) {
+      g.fillStyle = color;
+      for (var x = 0; x < W; x += dash + gap) {
+        g.fillRect(x, 0, Math.min(dash, W - x), H);
+      }
+    });
+  }
+
+  /* 竖条纹（模拟条形码），固定种子 → 每次生成一致 */
+  function barcodePng(w, h, color) {
+    return pngFromDraw(w, h, function (g, W, H) {
+      g.fillStyle = color;
+      var x = 0, s = 20261213;
+      var rnd = function () { s = (s * 1103515245 + 12345) % 2147483648; return s; };
+      while (x < W - 2) {
+        var bw = 1 + (rnd() % 4);
+        var gp = 1 + (rnd() % 3);
+        g.fillRect(x, 0, Math.min(bw, W - x), H);
+        x += bw + gp;
+      }
+    });
+  }
+
+  /* ---------------- 部件构造器（模板里少写一堆重复字段） ---------------- */
+  function TI(o) {
+    var d = { id: uid(), type: 'text', x: 0, y: 0, font: 20, weight: 500, color: INK,
+      align: 'left', family: 'sans', lh: 1.25, text: '', opacity: 1, visible: true };
+    for (var k in o) if (o.hasOwnProperty(k)) d[k] = o[k];
+    return d;
+  }
+  function IM(o) {
+    var d = { id: uid(), type: 'image', x: 0, y: 0, w: 100, h: 1, src: '', fit: 'fill',
+      radius: 0, lockAspect: false, opacity: 1, visible: true };
+    for (var k in o) if (o.hasOwnProperty(k)) d[k] = o[k];
+    return d;
+  }
+  function AV(o) {
+    var d = { id: uid(), type: 'avatar', x: 0, y: 0, w: 120, h: 120, src: AVATAR_PLACEHOLDER,
+      shape: 'circle', radius: 12, lockAspect: true, opacity: 1, visible: true };
+    for (var k in o) if (o.hasOwnProperty(k)) d[k] = o[k];
+    return d;
+  }
+  function QRI(o) {
+    var d = { id: uid(), type: 'qr', x: 0, y: 0, w: 132, h: 132, mode: 'generated',
+      text: WEB, custom: null, fg: '#141618', bg: '#ffffff', margin: 2, radius: 0,
+      lockAspect: true, opacity: 1, visible: true };
+    for (var k in o) if (o.hasOwnProperty(k)) d[k] = o[k];
+    return d;
+  }
+
+  /* ---------------- 模板 ---------------- */
+  var TEMPLATES = [
+    /* 1 · 经典证件：公司抬头 + 居中头像 + 分栏信息 + 居中二维码 */
+    {
+      id: 'classic', name: '经典证件', bg: '#ffffff',
+      build: function () {
+        return [
+          TI({ x: 32, y: 44, font: 13, weight: 700, color: INK, text: ORG }),
+          TI({ x: 32, y: 45, box: 416, align: 'right', font: 10, weight: 700, color: FAINT, text: 'EMPLOYEE CARD' }),
+          IM({ x: 32, y: 74, w: 416, h: 1, src: barPng(416, 1, RULE) }),
+          AV({ x: 166, y: 104, w: 148, h: 148, shape: 'circle' }),
+          TI({ x: 32, y: 284, box: 416, align: 'center', font: 40, weight: 700, lh: 1.15, text: NAME }),
+          TI({ x: 32, y: 344, box: 416, align: 'center', font: 14, weight: 500, color: SUB, text: ROLE + ' · 产品部' }),
+          IM({ x: 32, y: 392, w: 416, h: 1, src: barPng(416, 1, RULE) }),
+          TI({ x: 32, y: 414, font: 10.5, weight: 700, color: FAINT, text: '工号 NO.' }),
+          TI({ x: 32, y: 436, font: 20, weight: 700, text: 'XT-2026-018' }),
+          TI({ x: 256, y: 414, font: 10.5, weight: 700, color: FAINT, text: '电话 TEL' }),
+          TI({ x: 256, y: 436, font: 20, weight: 700, text: TEL }),
+          TI({ x: 32, y: 494, font: 10.5, weight: 700, color: FAINT, text: '邮箱 MAIL' }),
+          TI({ x: 32, y: 514, font: 17, weight: 500, color: SUB, text: MAIL }),
+          QRI({ x: 178, y: 586, w: 124, h: 124 }),
+          TI({ x: 32, y: 722, box: 416, align: 'center', font: 10, weight: 600, color: FAINT, text: '扫码查看名片' })
+        ];
+      }
+    },
+
+    /* 2 · 编辑风：左对齐栅格 + 竖条锚点（默认样式） */
+    {
+      id: 'editorial', name: '编辑风', bg: '#ffffff',
+      build: function () {
+        return [
+          IM({ x: 32, y: 84, w: 416, h: 1, src: barPng(416, 1, RULE) }),
+          IM({ x: 182, y: 133, w: 5, h: 40, src: barPng(5, 40, ACCENT) }),
+          AV({ x: 32, y: 112, w: 136, h: 136, shape: 'circle' }),
+          TI({ x: 32, y: 48, font: 12, weight: 600, color: FAINT, text: 'XHXH · STUDIO' }),
+          TI({ x: 204, y: 124, font: 46, weight: 700, lh: 1.2, text: NAME }),
+          TI({ x: 204, y: 190, font: 12.5, weight: 500, color: SUB, lh: 1.4, text: '产品设计师 / DESIGNER' }),
+          TI({ x: 32, y: 306, font: 11, weight: 700, color: FAINT, text: 'CONTACT' }),
+          TI({ x: 32, y: 332, font: 12, weight: 500, color: SUB, text: '电话' }),
+          TI({ x: 32, y: 352, font: 26, weight: 700, text: TEL }),
+          TI({ x: 32, y: 412, font: 12, weight: 500, color: SUB, text: '邮箱' }),
+          TI({ x: 32, y: 432, font: 21, weight: 600, text: MAIL }),
+          IM({ x: 32, y: 560, w: 416, h: 1, src: barPng(416, 1, RULE) }),
+          TI({ x: 32, y: 662, font: 17, weight: 500, color: SUB, lh: 1.3, text: WEB }),
+          TI({ x: 32, y: 692, font: 10.5, weight: 600, color: FAINT, text: 'SCAN · 扫码查看' }),
+          QRI({ x: 296, y: 596, w: 152, h: 152 })
+        ];
+      }
+    },
+
+    /* 3 · 极简大字：超大姓名 + 大面积留白 */
+    {
+      id: 'minimal', name: '极简大字', bg: '#ffffff',
+      build: function () {
+        return [
+          TI({ x: 32, y: 48, box: 416, align: 'right', font: 10.5, weight: 700, color: FAINT, text: 'EMPLOYEE · NO.018' }),
+          TI({ x: 32, y: 82, font: 72, weight: 800, lh: 1.06, text: NAME }),
+          TI({ x: 32, y: 186, font: 15, weight: 500, color: SUB, text: ROLE + ' / PRODUCT DESIGNER' }),
+          IM({ x: 32, y: 216, w: 56, h: 5, src: barPng(56, 5, ACCENT) }),
+          TI({ x: 32, y: 528, font: 10.5, weight: 700, color: FAINT, text: 'CONTACT' }),
+          TI({ x: 32, y: 552, font: 18, weight: 700, text: TEL }),
+          TI({ x: 32, y: 584, font: 18, weight: 500, color: SUB, text: MAIL }),
+          TI({ x: 32, y: 646, font: 10.5, weight: 700, color: FAINT, text: 'PROFILE' }),
+          TI({ x: 32, y: 670, font: 14, weight: 500, color: SUB, text: WEB }),
+          QRI({ x: 316, y: 620, w: 116, h: 116 })
+        ];
+      }
+    },
+
+    /* 4 · 侧栏：左侧通栏深色，右侧放信息 */
+    {
+      id: 'sidebar', name: '侧栏', bg: '#ffffff',
+      build: function () {
+        return [
+          IM({ x: 0, y: 0, w: 176, h: 800, src: barPng(176, 800, '#1a1e1d') }),
+          AV({ x: 40, y: 64, w: 96, h: 96, shape: 'round', radius: 10 }),
+          TI({ x: 40, y: 190, font: 17, weight: 600, color: '#f4f6f5', lh: 1.75, text: '阅\n星\n瞳' }),
+          TI({ x: 40, y: 300, font: 10, weight: 600, color: '#7f8b86', text: 'X T E I N K' }),
+          TI({ x: 40, y: 718, font: 9.5, weight: 500, color: '#6c7873', text: 'EST. 2026' }),
+          TI({ x: 208, y: 88, font: 38, weight: 700, lh: 1.15, text: NAME }),
+          TI({ x: 208, y: 144, font: 12.5, weight: 500, color: SUB, text: ROLE + ' · 产品部' }),
+          IM({ x: 208, y: 180, w: 240, h: 1, src: barPng(240, 1, RULE) }),
+          TI({ x: 208, y: 202, font: 10.5, weight: 700, color: FAINT, text: '电话' }),
+          TI({ x: 208, y: 220, font: 19, weight: 700, text: TEL }),
+          TI({ x: 208, y: 272, font: 10.5, weight: 700, color: FAINT, text: '邮箱' }),
+          TI({ x: 208, y: 290, font: 15, weight: 500, color: SUB, text: MAIL }),
+          TI({ x: 208, y: 338, font: 10.5, weight: 700, color: FAINT, text: '工号' }),
+          TI({ x: 208, y: 356, font: 14, weight: 600, color: SUB, text: 'XT-2026-018' }),
+          QRI({ x: 208, y: 486, w: 132, h: 132 }),
+          TI({ x: 208, y: 690, font: 12.5, weight: 500, color: SUB, text: WEB })
+        ];
+      }
+    },
+
+    /* 5 · 会议胸牌：顶部深色横幅 + 巨号姓名 + 居中大码 */
+    {
+      id: 'event', name: '会议胸牌', bg: '#ffffff',
+      build: function () {
+        return [
+          IM({ x: 0, y: 0, w: 480, h: 152, src: barPng(480, 152, '#1a1e1d') }),
+          TI({ x: 0, y: 38, box: 480, align: 'center', font: 20, weight: 700, color: '#ffffff', text: '2026 · 产品年度大会' }),
+          TI({ x: 0, y: 76, box: 480, align: 'center', font: 9.5, weight: 600, color: '#9fb0aa', text: 'PRODUCT SUMMIT · SHANGHAI' }),
+          TI({ x: 0, y: 106, box: 480, align: 'center', font: 10, weight: 600, color: '#78867f', text: '2026.12.13' }),
+          TI({ x: 0, y: 196, box: 480, align: 'center', font: 62, weight: 800, lh: 1.1, text: NAME }),
+          TI({ x: 0, y: 288, box: 480, align: 'center', font: 16, weight: 600, color: SUB, text: ROLE }),
+          TI({ x: 0, y: 316, box: 480, align: 'center', font: 12.5, weight: 500, color: FAINT, text: ORG + ' · XTEINK' }),
+          QRI({ x: 148, y: 368, w: 184, h: 184 }),
+          TI({ x: 0, y: 572, box: 480, align: 'center', font: 10.5, weight: 600, color: FAINT, text: 'SCAN TO CONNECT · 扫码加我' }),
+          IM({ x: 24, y: 616, w: 432, h: 1, src: barPng(432, 1, RULE) }),
+          TI({ x: 24, y: 638, font: 17, weight: 700, text: TEL }),
+          TI({ x: 24, y: 666, font: 14, weight: 500, color: SUB, text: MAIL }),
+          TI({ x: 24, y: 688, box: 432, align: 'right', font: 12, weight: 500, color: FAINT, text: WEB })
+        ];
+      }
+    },
+
+    /* 6 · 蓝图：等宽字体 + 技术图纸边框 + 条形码 */
+    {
+      id: 'blueprint', name: '蓝图', bg: '#ffffff',
+      build: function () {
+        return [
+          IM({ x: 28, y: 28, w: 424, h: 744, src: framePng(424, 744, '#c8d1cc', 1.2), fit: 'fill' }),
+          TI({ x: 48, y: 52, font: 9, weight: 600, color: FAINT, family: 'mono', text: 'EMPLOYEE  RECORD' }),
+          TI({ x: 48, y: 52, box: 384, align: 'right', font: 9, weight: 600, color: FAINT, family: 'mono', text: '0x2A18' }),
+          IM({ x: 48, y: 74, w: 384, h: 1, src: barPng(384, 1, RULE) }),
+          TI({ x: 48, y: 92, font: 32, weight: 700, lh: 1.2, text: NAME }),
+          TI({ x: 48, y: 138, font: 11.5, weight: 500, color: SUB, text: ROLE + ' · 产品部' }),
+          IM({ x: 48, y: 180, w: 384, h: 1, src: barPng(384, 1, RULE) }),
+          TI({ x: 48, y: 198, font: 8.5, weight: 600, color: FAINT, family: 'mono', text: 'NAME' }),
+          TI({ x: 48, y: 212, font: 15, weight: 600, text: NAME }),
+          TI({ x: 248, y: 198, font: 8.5, weight: 600, color: FAINT, family: 'mono', text: 'ID' }),
+          TI({ x: 248, y: 212, font: 15, weight: 500, color: SUB, family: 'mono', text: 'XT-018' }),
+          IM({ x: 48, y: 250, w: 384, h: 1, src: barPng(384, 1, RULE) }),
+          TI({ x: 48, y: 268, font: 8.5, weight: 600, color: FAINT, family: 'mono', text: 'TEL' }),
+          TI({ x: 48, y: 282, font: 16, weight: 600, family: 'mono', text: TEL }),
+          TI({ x: 248, y: 268, font: 8.5, weight: 600, color: FAINT, family: 'mono', text: 'MAIL' }),
+          TI({ x: 248, y: 284, font: 12.5, weight: 500, color: SUB, family: 'mono', text: MAIL }),
+          IM({ x: 48, y: 322, w: 384, h: 1, src: barPng(384, 1, RULE) }),
+          TI({ x: 44, y: 344, font: 76, weight: 800, color: '#eff2f1', family: 'mono', lh: 1, text: '0x2A18' }),
+          TI({ x: 48, y: 440, font: 8.5, weight: 600, color: FAINT, family: 'mono', text: 'BATCH  ·  VERIFIED  ·  XTEINK' }),
+          IM({ x: 48, y: 486, w: 200, h: 52, src: barcodePng(200, 52, INK), fit: 'fill' }),
+          TI({ x: 48, y: 546, font: 8.5, weight: 600, color: FAINT, family: 'mono', text: '0 2A18  0081  2026' }),
+          QRI({ x: 268, y: 486, w: 132, h: 132 }),
+          IM({ x: 48, y: 646, w: 384, h: 1, src: barPng(384, 1, RULE) }),
+          TI({ x: 48, y: 664, font: 15, weight: 600, family: 'mono', text: WEB }),
+          TI({ x: 48, y: 700, font: 8.5, weight: 500, color: FAINT, family: 'mono', text: 'ISSUED BY XTEINK · DOC NO. XT-EB-018' })
+        ];
+      }
+    },
+
+    /* 7 · 衬线证件：双线框 + 衬线字体，像正式证书 */
+    {
+      id: 'serif', name: '衬线证件', bg: '#fffefb',
+      build: function () {
+        return [
+          IM({ x: 26, y: 26, w: 428, h: 748, src: framePng(428, 748, '#c9d0ca', 1), fit: 'fill' }),
+          IM({ x: 36, y: 36, w: 408, h: 728, src: framePng(408, 728, '#e2e7e2', 1), fit: 'fill' }),
+          TI({ x: 0, y: 72, box: 480, align: 'center', font: 10, weight: 600, color: SUB, family: 'serif', text: 'E M P L O Y E E   C A R D' }),
+          TI({ x: 0, y: 104, box: 480, align: 'center', font: 46, weight: 700, lh: 1.2, family: 'serif', text: NAME }),
+          TI({ x: 0, y: 172, box: 480, align: 'center', font: 15, weight: 500, color: SUB, family: 'serif', text: ROLE }),
+          IM({ x: 208, y: 208, w: 64, h: 1, src: barPng(64, 1, '#b9c2bc') }),
+          TI({ x: 0, y: 232, box: 480, align: 'center', font: 18, weight: 500, family: 'serif', text: TEL }),
+          TI({ x: 0, y: 262, box: 480, align: 'center', font: 16, weight: 500, color: SUB, family: 'serif', text: MAIL }),
+          TI({ x: 0, y: 300, box: 480, align: 'center', font: 13, weight: 500, color: FAINT, family: 'serif', text: ORG + ' · XTEINK' }),
+          QRI({ x: 174, y: 472, w: 132, h: 132 }),
+          TI({ x: 0, y: 684, box: 480, align: 'center', font: 14, weight: 500, color: SUB, family: 'serif', text: WEB }),
+          TI({ x: 0, y: 714, box: 480, align: 'center', font: 9, weight: 500, color: FAINT, family: 'serif', text: 'MEMBER SINCE 2026' })
+        ];
+      }
+    },
+
+    /* 8 · 票根：左侧粗条 + 虚线撕口 + 底部黑条 */
+    {
+      id: 'ticket', name: '票根', bg: '#ffffff',
+      build: function () {
+        return [
+          IM({ x: 0, y: 0, w: 12, h: 800, src: barPng(12, 800, ACCENT) }),
+          TI({ x: 40, y: 48, font: 9.5, weight: 700, color: FAINT, family: 'mono', text: 'A D M I T   O N E' }),
+          TI({ x: 40, y: 68, font: 38, weight: 800, family: 'mono', lh: 1.1, text: 'No.018' }),
+          TI({ x: 40, y: 124, font: 40, weight: 700, lh: 1.15, text: NAME }),
+          TI({ x: 40, y: 180, font: 13, weight: 500, color: SUB, text: ROLE + ' · 产品部' }),
+          IM({ x: 40, y: 222, w: 400, h: 1, src: dashPng(400, 1, '#c3ccc7', 7, 6) }),
+          TI({ x: 40, y: 246, font: 16, weight: 600, family: 'mono', text: TEL }),
+          TI({ x: 40, y: 274, font: 14, weight: 500, color: SUB, family: 'mono', text: MAIL }),
+          QRI({ x: 40, y: 330, w: 140, h: 140 }),
+          TI({ x: 196, y: 340, font: 10, weight: 700, color: FAINT, text: 'SCAN · 扫码查看' }),
+          TI({ x: 196, y: 358, font: 13, weight: 600, color: SUB, lh: 1.4, text: WEB }),
+          TI({ x: 196, y: 386, font: 8.5, weight: 600, color: FAINT, family: 'mono', text: 'SEAT' }),
+          TI({ x: 196, y: 400, font: 14, weight: 600, family: 'mono', text: 'A12' }),
+          TI({ x: 196, y: 424, font: 8.5, weight: 600, color: FAINT, family: 'mono', text: 'GATE' }),
+          TI({ x: 196, y: 438, font: 14, weight: 600, family: 'mono', text: '03' }),
+          IM({ x: 40, y: 500, w: 400, h: 1, src: dashPng(400, 1, '#c3ccc7', 7, 6) }),
+          TI({ x: 40, y: 516, font: 10, weight: 700, color: FAINT, family: 'mono', text: 'VALID FOR ONE · 2026.12.13  09:00' }),
+          TI({ x: 40, y: 540, font: 13, weight: 500, color: SUB, text: '仅限本人使用，扫码可验证工牌信息。' }),
+          TI({ x: 40, y: 574, font: 8.5, weight: 600, color: FAINT, family: 'mono', text: 'VENUE' }),
+          TI({ x: 40, y: 588, font: 12, weight: 500, color: SUB, text: '上海 · 西岸美术馆 B1 展厅' }),
+          TI({ x: 40, y: 660, font: 9, weight: 500, color: FAINT, family: 'mono', text: '0 2A18 0081 2026 · BATCH XT' }),
+          IM({ x: 0, y: 736, w: 480, h: 64, src: barPng(480, 64, ACCENT) }),
+          TI({ x: 0, y: 760, box: 480, align: 'center', font: 12, weight: 600, color: '#ffffff', family: 'mono', text: 'X T E I N K   ·   2 0 2 6' })
+        ];
+      }
+    }
+  ];
+
+  var DEFAULT_TPL = 'editorial';
 
   function starterItems() {
-    return [
-      /* 顶部细线 */
-      { id: uid(), type: 'image', x: 32, y: 84, w: 416, h: 1, src: barPng(416, 1, RULE),
-        fit: 'fill', radius: 0, lockAspect: false, opacity: 1, visible: true },
-      /* 姓名左侧的黑色竖条：与姓名的大写高度对齐 */
-      { id: uid(), type: 'image', x: 182, y: 133, w: 5, h: 40, src: barPng(5, 40, ACCENT),
-        fit: 'fill', radius: 0, lockAspect: false, opacity: 1, visible: true },
-      /* 头像 */
-      { id: uid(), type: 'avatar', x: 32, y: 112, w: 136, h: 136, src: AVATAR_PLACEHOLDER,
-        shape: 'circle', radius: 12, lockAspect: true, opacity: 1, visible: true },
-      /* 顶部小字 */
-      { id: uid(), type: 'text', x: 32, y: 48, font: 12, weight: 600, color: FAINT,
-        align: 'left', family: 'sans', lh: 1.2, text: 'XHXH · STUDIO', opacity: 1, visible: true },
-      /* 姓名 */
-      { id: uid(), type: 'text', x: 204, y: 124, font: 46, weight: 700, color: INK,
-        align: 'left', family: 'sans', lh: 1.2, text: '小胡小胡', opacity: 1, visible: true },
-      /* 职位 */
-      { id: uid(), type: 'text', x: 204, y: 190, font: 12.5, weight: 500, color: SUB,
-        align: 'left', family: 'sans', lh: 1.4, text: '产品设计师 / DESIGNER', opacity: 1, visible: true },
-      /* 联系方式：小标签 + 大数值，左侧成一条竖线 */
-      { id: uid(), type: 'text', x: 32, y: 306, font: 11, weight: 700, color: FAINT,
-        align: 'left', family: 'sans', lh: 1.2, text: 'CONTACT', opacity: 1, visible: true },
-      { id: uid(), type: 'text', x: 32, y: 332, font: 12, weight: 500, color: SUB,
-        align: 'left', family: 'sans', lh: 1.2, text: '电话', opacity: 1, visible: true },
-      { id: uid(), type: 'text', x: 32, y: 352, font: 26, weight: 700, color: INK,
-        align: 'left', family: 'sans', lh: 1.25, text: '13888888888', opacity: 1, visible: true },
-      { id: uid(), type: 'text', x: 32, y: 412, font: 12, weight: 500, color: SUB,
-        align: 'left', family: 'sans', lh: 1.2, text: '邮箱', opacity: 1, visible: true },
-      { id: uid(), type: 'text', x: 32, y: 432, font: 21, weight: 600, color: INK,
-        align: 'left', family: 'sans', lh: 1.25, text: '12345@qq.com', opacity: 1, visible: true },
-      /* 底部：分隔线 + 左网址右二维码 */
-      { id: uid(), type: 'image', x: 32, y: 560, w: 416, h: 1, src: barPng(416, 1, RULE),
-        fit: 'fill', radius: 0, lockAspect: false, opacity: 1, visible: true },
-      { id: uid(), type: 'text', x: 32, y: 662, font: 17, weight: 500, color: SUB,
-        align: 'left', family: 'sans', lh: 1.3, text: 'https://xhxh.vip', opacity: 1, visible: true },
-      { id: uid(), type: 'text', x: 32, y: 692, font: 10.5, weight: 600, color: FAINT,
-        align: 'left', family: 'sans', lh: 1.2, text: 'SCAN · 扫码查看', opacity: 1, visible: true },
-      /* 右下二维码 */
-      { id: uid(), type: 'qr', x: 296, y: 596, w: 152, h: 152, mode: 'generated',
-        text: 'https://xhxh.vip', custom: null, fg: '#141618', bg: '#ffffff',
-        margin: 2, radius: 0, lockAspect: true, opacity: 1, visible: true }
-    ];
+    for (var i = 0; i < TEMPLATES.length; i++) {
+      if (TEMPLATES[i].id === DEFAULT_TPL) return TEMPLATES[i].build();
+    }
+    return TEMPLATES[0].build();
   }
 
   /* 默认选中"姓名"这一块大字号文本，属性面板直接可改 */
@@ -304,9 +541,10 @@
     if (!inner) return;
 
     if (it.type === 'text') {
-      el.style.width = 'auto';
+      /* box：给文本一个固定宽度的盒子，用于居中/右对齐排版；不给则按内容自适应 */
+      el.style.width = it.box ? it.box + 'px' : 'auto';
       el.style.height = 'auto';
-      el.style.maxWidth = Math.max(24, CANVAS.w - it.x) + 'px';
+      el.style.maxWidth = it.box ? 'none' : Math.max(24, CANVAS.w - it.x) + 'px';
       inner.style.fontSize = it.font + 'px';
       inner.style.fontWeight = it.weight;
       inner.style.fontFamily = FONTS[it.family] || FONTS.sans;
@@ -1112,6 +1350,121 @@
     fitBtns.forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-fit') === fit); });
   }
 
+  /* ---------------- 模板选择 ---------------- */
+  var tplGrid = $('tplGrid');
+  var tplThumbs = [];
+
+  /* 静态绘制：给缩略图用（不带拖动/选中交互） */
+  function paintStatic(layer, items) {
+    items.forEach(function (it) {
+      var el = document.createElement('div');
+      el.className = 'item item-' + it.type;
+      el.style.left = it.x + 'px';
+      el.style.top = it.y + 'px';
+      el.style.opacity = (it.opacity == null ? 1 : it.opacity);
+      var inner = document.createElement('div');
+      inner.className = 'item-inner';
+      el.appendChild(inner);
+      if (it.type === 'text') {
+        el.style.width = it.box ? it.box + 'px' : 'auto';
+        el.style.maxWidth = it.box ? 'none' : Math.max(24, CANVAS.w - it.x) + 'px';
+        inner.style.fontSize = it.font + 'px';
+        inner.style.fontWeight = it.weight;
+        inner.style.fontFamily = FONTS[it.family] || FONTS.sans;
+        inner.style.color = it.color;
+        inner.style.textAlign = it.align || 'left';
+        inner.style.lineHeight = (it.lh || 1.25);
+        inner.textContent = it.text || '';
+      } else {
+        el.style.width = it.w + 'px';
+        el.style.height = it.h + 'px';
+        if (it.type === 'qr') {
+          var img = document.createElement('img');
+          img.src = qrData(it);
+          img.alt = '';
+          inner.appendChild(img);
+          inner.style.borderRadius = (it.radius || 0) + 'px';
+        } else {
+          inner.className = 'item-inner' + (it.fit === 'contain' ? ' is-contain' : (it.fit === 'fill' ? ' is-fill' : ''));
+          inner.style.backgroundImage = it.src ? 'url("' + it.src + '")' : 'none';
+          inner.style.borderRadius = it.type === 'avatar'
+            ? (it.shape === 'circle' ? '50%' : (it.shape === 'round' ? (it.radius || 12) + 'px' : '0'))
+            : (it.radius || 0) + 'px';
+        }
+      }
+      layer.appendChild(el);
+    });
+  }
+
+  function scaleThumbs() {
+    tplThumbs.forEach(function (t) {
+      var w = t.thumb.clientWidth || 0;
+      if (!w) return;
+      t.scene.style.transform = 'scale(' + (w / CANVAS.w) + ')';
+    });
+  }
+
+  function markActiveTemplate() {
+    if (!tplGrid) return;
+    Array.prototype.forEach.call(tplGrid.querySelectorAll('.tpl'), function (el) {
+      el.classList.toggle('is-active', el.getAttribute('data-tpl') === state.tpl);
+    });
+  }
+
+  function buildTemplateGrid() {
+    if (!tplGrid) return;
+    tplGrid.innerHTML = '';
+    tplThumbs = [];
+    TEMPLATES.forEach(function (tpl) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tpl';
+      btn.setAttribute('data-tpl', tpl.id);
+      btn.setAttribute('aria-label', '套用模板：' + tpl.name);
+
+      var thumb = document.createElement('div');
+      thumb.className = 'tpl-thumb';
+      var scene = document.createElement('div');
+      scene.className = 'tpl-scene';
+      scene.style.background = tpl.bg || '#ffffff';
+      paintStatic(scene, tpl.build());
+      thumb.appendChild(scene);
+
+      var label = document.createElement('span');
+      label.className = 'tpl-name';
+      label.textContent = tpl.name;
+
+      btn.appendChild(thumb);
+      btn.appendChild(label);
+      btn.addEventListener('click', function () { applyTemplate(tpl.id); });
+      tplGrid.appendChild(btn);
+      tplThumbs.push({ scene: scene, thumb: thumb });
+    });
+    scaleThumbs();
+    markActiveTemplate();
+  }
+
+  function applyTemplate(id) {
+    var tpl = null;
+    for (var i = 0; i < TEMPLATES.length; i++) {
+      if (TEMPLATES[i].id === id) tpl = TEMPLATES[i];
+    }
+    if (!tpl) return;
+    state.items = tpl.build();
+    state.selected = isMobile() ? null : defaultPick();
+    state.tpl = id;
+    if (tpl.bg) {
+      state.bg.color = tpl.bg;
+      var ci = $('bgColor');
+      if (ci) ci.value = tpl.bg;
+    }
+    applyBg();
+    renderItems();
+    buildProps();
+    markActiveTemplate();
+    toast('已套用「' + tpl.name + '」模板');
+  }
+
   /* ---------------- 手机端标签 ---------------- */
   function isMobile() {
     return window.matchMedia('(max-width: 860px)').matches;
@@ -1174,7 +1527,7 @@
   var resizeTimer;
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layoutScale, 120);
+    resizeTimer = setTimeout(function () { layoutScale(); scaleThumbs(); }, 120);
   });
   window.addEventListener('orientationchange', function () {
     setTimeout(layoutScale, 320);
@@ -1239,6 +1592,8 @@
   $('resetBtn').addEventListener('click', function () {
     state.items = starterItems();
     state.selected = isMobile() ? null : defaultPick();
+    state.tpl = DEFAULT_TPL;
+    markActiveTemplate();
     state.bg = { color: '', image: null, processed: null, fit: 'cover', veil: 0, blur: 0 };
     $('bgColor').value = '#ffffff';
     $('bgVeil').value = 0;
@@ -1429,6 +1784,7 @@
     // 手机端首次进入不预选，画面更干净；桌面端预选方便直接改属性
     state.selected = isMobile() ? null : defaultPick();
     applyBg();
+    buildTemplateGrid();
     renderItems();
     layoutScale();
     buildProps();
