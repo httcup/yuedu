@@ -1185,6 +1185,115 @@
   });
 
   /* ---------------- 导出 ---------------- */
+  var lastExport = { dataUrl: '', name: '' };
+
+  function isIOS() {
+    return /iP(hone|ad|od)/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function dataUrlToFile(dataUrl, name) {
+    var i = dataUrl.indexOf(',');
+    var mime = (dataUrl.slice(5, i).split(';')[0] || 'image/png');
+    var bin = atob(dataUrl.slice(i + 1));
+    var arr = new Uint8Array(bin.length);
+    for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+    return new File([arr], name, { type: mime });
+  }
+
+  function canShareFile(file) {
+    try {
+      return !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+    } catch (e) { return false; }
+  }
+
+  /* 触发一次真实的下载（桌面端可靠；iOS 会存进「文件」而不是相册） */
+  function triggerDownload(dataUrl, name, silent) {
+    var a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = name;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 1500);
+    if (!silent) toast('已开始下载，若没反应请长按图片保存');
+  }
+
+  function openResult(dataUrl, name) {
+    lastExport = { dataUrl: dataUrl, name: name };
+
+    var img = $('resultImg');
+    var saveBtn = $('resultSave');
+    var dlBtn = $('resultDownload');
+    var tip = $('resultTip');
+
+    img.src = dataUrl;
+    dlBtn.href = dataUrl;
+    dlBtn.download = name;
+
+    var file = null;
+    try { file = dataUrlToFile(dataUrl, name); } catch (e) { file = null; }
+    var shareable = canShareFile(file);
+
+    if (shareable) {
+      saveBtn.textContent = '保存到相册';
+      saveBtn.setAttribute('data-mode', 'share');
+      tip.textContent = isIOS()
+        ? '点「保存到相册」，在弹出的面板里选「存储图像」即可存进相册；也可以长按上面的图片选「存储到照片」。'
+        : '点「保存到相册」会打开系统分享面板，也可以直接点「下载图片」。';
+      dlBtn.style.display = 'none';
+    } else {
+      saveBtn.textContent = '下载图片';
+      saveBtn.setAttribute('data-mode', 'download');
+      tip.textContent = isIOS()
+        ? '长按上面的图片 →「存储到照片」，就能存进相册。'
+        : '点按钮下载到本地，或右键图片另存为。';
+      dlBtn.style.display = 'none';
+    }
+
+    $('resultMask').hidden = false;
+    document.body.classList.add('modal-open');
+    $('resultClose').focus({ preventScroll: true });
+  }
+
+  function closeResult() {
+    $('resultMask').hidden = true;
+    document.body.classList.remove('modal-open');
+    $('resultImg').removeAttribute('src');
+  }
+
+  $('resultSave').addEventListener('click', function () {
+    var mode = this.getAttribute('data-mode');
+    var file = null;
+    try { file = dataUrlToFile(lastExport.dataUrl, lastExport.name); } catch (e) { file = null; }
+
+    if (mode === 'share' && canShareFile(file)) {
+      navigator.share({ files: [file], title: '工牌图片' }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        triggerDownload(lastExport.dataUrl, lastExport.name);
+      });
+      return;
+    }
+    triggerDownload(lastExport.dataUrl, lastExport.name);
+  });
+
+  /* 「下载到手机」保持原生 a[download]，仅在支持时可见 */
+  $('resultDownload').addEventListener('click', function () {
+    if (!lastExport.dataUrl) return;
+    this.href = lastExport.dataUrl;
+    this.download = lastExport.name;
+  });
+
+  $('resultClose').addEventListener('click', closeResult);
+  $('resultMask').addEventListener('click', function (e) {
+    if (e.target === this) closeResult();
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('resultMask').hidden) closeResult();
+  });
+
   $('generateBtn').addEventListener('click', function () {
     var btn = this;
     var original = btn.innerHTML;
@@ -1207,23 +1316,30 @@
         zoom.style.transform = prevTransform;
         if (hadSel && selEl) selEl.classList.add('selected');
 
-        var link = document.createElement('a');
-        link.download = 'work-badge-' + Date.now() + '.png';
-        link.href = canvas.toDataURL('image/png');
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        var dataUrl, name = 'work-badge-' + Date.now() + '.png';
+        try {
+          dataUrl = canvas.toDataURL('image/png');
+        } catch (e) {
+          console.error(e);
+          showErr('图片编码失败：' + (e && e.message ? e.message : e));
+          toast('❌ 生成失败，请重试');
+          return;
+        }
 
-        btn.disabled = false;
-        btn.innerHTML = original;
-        toast('✅ 图片已生成并下载（480 × 800）');
+        openResult(dataUrl, name);
+        /* 桌面端顺手直接下载；iOS 一律等用户点按钮，避免被浏览器拦截 */
+        if (!isIOS()) triggerDownload(dataUrl, name, true);
+
+        toast('✅ 已生成 480 × 800');
       }).catch(function (err) {
         zoom.style.transform = prevTransform;
         if (hadSel && selEl) selEl.classList.add('selected');
         console.error(err);
+        toast('❌ 生成失败，请重试');
+        showErr('生成图片失败：' + (err && err.message ? err.message : err));
+      }).then(function () {
         btn.disabled = false;
         btn.innerHTML = original;
-        toast('❌ 生成失败，请重试');
       });
     }, 60);
   });

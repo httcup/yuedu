@@ -7,7 +7,7 @@
   <title>工牌生成器 · 自由画布</title>
   <meta name="description" content="自由画布式工牌编辑器：插入文本、头像、图片与二维码，拖动缩放，背景可换图，一键导出 480×800 PNG。手机与电脑都能用。" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="style.css?v=20261213b" />
+  <link rel="stylesheet" href="style.css?v=20261213c" />
 </head>
 <body data-tab="items">
   <header class="topbar">
@@ -30,7 +30,7 @@
       <section class="preview-pane">
         <div class="preview-info">
           <span class="dot"></span> 画布 480 × 800
-          <span class="ver" id="verTag">v1.4</span>
+          <span class="ver" id="verTag">v1.5</span>
           <span class="preview-tip">拖动移动 · 拖角缩放 · 方向键微调</span>
         </div>
         <div class="stage" id="stage">
@@ -159,6 +159,22 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- 生成结果：先显示图片，再让用户保存（iOS 不能静默写相册，只能走分享面板或长按） -->
+  <div class="result-mask" id="resultMask" hidden>
+    <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="result-head">
+        <h3 id="resultTitle">已生成 480 × 800</h3>
+        <button class="result-x" id="resultClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="result-body"><img id="resultImg" alt="生成的工牌图片" /></div>
+      <p class="result-tip" id="resultTip"></p>
+      <div class="result-actions">
+        <button class="btn btn-primary" id="resultSave" type="button">保存到相册 / 分享</button>
+        <a class="btn btn-soft" id="resultDownload" download="work-badge.png" href="#">下载到手机</a>
+      </div>
+    </div>
+  </div>
   <div class="js-err" id="jsErr" role="alert">
     <span class="js-err-msg" id="jsErrMsg"></span>
     <button class="js-err-x" id="jsErrClose" type="button" aria-label="关闭提示">×</button>
@@ -169,8 +185,8 @@
   <input type="file" id="bgImageInput" class="file-hidden" accept="image/*" />
 
   <!-- 资源带版本号，避免手机浏览器长时间使用旧缓存 -->
-  <script src="vendor/qrcode.js?v=20261213b"></script>
-  <script src="vendor/html2canvas.min.js?v=20261213b"></script>
-  <script src="app.js?v=20261213b"></script>
+  <script src="vendor/qrcode.js?v=20261213c"></script>
+  <script src="vendor/html2canvas.min.js?v=20261213c"></script>
+  <script src="app.js?v=20261213c"></script>
 </body>
 </html>
